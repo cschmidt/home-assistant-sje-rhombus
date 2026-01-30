@@ -1,0 +1,43 @@
+[project]
+name = "sje-rhombus"
+version = "0.1.0"
+description = "Communication library for SJE Rhombus septic controllers"
+readme = "CLAUDE.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+    {name = "Carl Schmidt"}
+]
+keywords = ["sje-rhombus", "septic", "modbus", "bluetooth", "home-assistant"]
+
+dependencies = [
+    "pyserial>=3.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov",
+    "black",
+    "ruff",
+]
+
+[project.scripts]
+sje-test = "sje_rhombus.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sje_rhombus"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
