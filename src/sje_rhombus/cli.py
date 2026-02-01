@@ -74,15 +74,15 @@ def test_connection(address: str, pin: str, debug: bool):
         if pump_status:
             p1 = pump_status.get('pump1')
             p2 = pump_status.get('pump2')
-            print(f"  Pump 1 Status: {p1.name if p1 else 'unknown'}")
-            print(f"  Pump 2 Status: {p2.name if p2 else 'unknown'}")
+            print(f"  Pump 1 Status: {p1.name if p1 is not None else 'unknown'}")
+            print(f"  Pump 2 Status: {p2.name if p2 is not None else 'unknown'}")
 
         hoa = data.get("hoa_state", {})
         if hoa:
             p1 = hoa.get('pump1')
             p2 = hoa.get('pump2')
-            print(f"  Pump 1 HOA: {p1.name if p1 else 'unknown'}")
-            print(f"  Pump 2 HOA: {p2.name if p2 else 'unknown'}")
+            print(f"  Pump 1 HOA: {p1.name if p1 is not None else 'unknown'}")
+            print(f"  Pump 2 HOA: {p2.name if p2 is not None else 'unknown'}")
 
         print("\n" + "=" * 60)
         print("PUMP STATISTICS")

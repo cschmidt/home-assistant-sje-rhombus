@@ -110,14 +110,20 @@ class SJERhombus:
         """
         Read pump status (idle/running).
 
+        The status register is a bitmask:
+        - Bit 0: Pump 1 running (0=idle, 1=running)
+        - Bit 1: Pump 2 running (0=idle, 1=running)
+        - Other bits: Additional status flags
+
         Returns:
-            Dict with 'pump1' and 'pump2' PumpStatus values
+            Dict with 'pump1' and 'pump2' PumpStatus values, plus raw value
         """
         val = self._read_u16("pump_status")
         if val is not None:
             return {
-                "pump1": PumpStatus(val & 0x03),
-                "pump2": PumpStatus((val >> 2) & 0x03),
+                "pump1": PumpStatus((val >> 0) & 0x01),
+                "pump2": PumpStatus((val >> 1) & 0x01),
+                "raw": val,
             }
         return {}
 
