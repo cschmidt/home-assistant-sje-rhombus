@@ -47,6 +47,8 @@ htmlcov/
 
 # Decompiled code (large, can be regenerated)
 decompiled/
+ezconnect_src/resources/
+ezconnect_src/sources/
 
 # APK (large binary)
 *.apk
