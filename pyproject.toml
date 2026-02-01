@@ -11,7 +11,7 @@ authors = [
 keywords = ["sje-rhombus", "septic", "modbus", "bluetooth", "home-assistant"]
 
 dependencies = [
-    "pyserial>=3.5",
+    "bleak>=0.21.0",
 ]
 
 [project.optional-dependencies]

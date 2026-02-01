@@ -1,13 +1,15 @@
-"""SJE Rhombus septic controller communication library."""
+"""SJE Rhombus septic controller communication library (BLE)."""
 
-from .device import SJERhombus
+from .device import SJERhombus, discover_devices
 from .enums import DosingMode, PumpConfig, PumpDirection, PumpHOA, PumpSequence, PumpStatus, Units
-from .modbus import ModbusRTU
+from .ble import BLETransport, SyncBLETransport
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = [
     "SJERhombus",
-    "ModbusRTU",
+    "discover_devices",
+    "BLETransport",
+    "SyncBLETransport",
     "PumpStatus",
     "PumpHOA",
     "Units",

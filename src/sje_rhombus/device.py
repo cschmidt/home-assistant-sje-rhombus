@@ -1,43 +1,57 @@
 """High-level interface to SJE Rhombus septic controllers."""
 
+import asyncio
 import struct
 from typing import Optional
 
+from .ble import BLETransport, SyncBLETransport, scan_for_devices
 from .enums import DosingMode, PumpConfig, PumpDirection, PumpHOA, PumpSequence, PumpStatus, Units
-from .modbus import ModbusRTU
 from .registers import REGISTERS
 
 
 class SJERhombus:
-    """High-level interface to SJE Rhombus septic controller."""
+    """High-level interface to SJE Rhombus septic controller via BLE."""
 
-    def __init__(self, port: str, slave_addr: int = 1, debug: bool = False):
+    def __init__(self, address: str, pin: str, debug: bool = False):
         """
         Initialize connection to SJE Rhombus device.
 
         Args:
-            port: Serial port path (e.g., '/dev/tty.SJE-XXX')
-            slave_addr: Modbus slave address (default 1)
+            address: BLE device address (from scan_for_devices())
+            pin: 6-digit PIN for authentication
             debug: Enable debug logging
         """
-        self.modbus = ModbusRTU(port, slave_addr, debug=debug)
+        self._transport = SyncBLETransport(address, pin, debug)
         self.debug = debug
         self._units = Units.INCHES
+        self._connected = False
+
+    def connect(self) -> bool:
+        """Connect to the device and authenticate."""
+        self._connected = self._transport.connect()
+        return self._connected
 
     def close(self):
         """Close the connection."""
-        self.modbus.close()
+        self._transport.close()
+        self._connected = False
 
     def __enter__(self):
+        self.connect()
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         self.close()
 
+    @property
+    def is_connected(self) -> bool:
+        """Check if connected to device."""
+        return self._connected
+
     def _read_u16(self, reg_name: str) -> Optional[int]:
         """Read a single 16-bit register."""
         reg = REGISTERS[reg_name]
-        data = self.modbus.read_holding_registers(reg.address, 1)
+        data = self._transport.read_holding_registers(reg.address, 1)
         if data and len(data) >= 2:
             return struct.unpack(">H", data[:2])[0]
         return None
@@ -45,7 +59,7 @@ class SJERhombus:
     def _read_u32(self, reg_name: str) -> Optional[int]:
         """Read a 32-bit value from two registers."""
         reg = REGISTERS[reg_name]
-        data = self.modbus.read_holding_registers(reg.address, 2)
+        data = self._transport.read_holding_registers(reg.address, 2)
         if data and len(data) >= 4:
             return struct.unpack(">I", data[:4])[0]
         return None
@@ -66,10 +80,13 @@ class SJERhombus:
         val = self._read_u32("serial_number")
         if val is not None:
             info["serial_number"] = val
+            info["serial_number_hex"] = f"{val:08X}"
 
         val = self._read_u16("revision")
         if val is not None:
-            info["revision"] = val
+            major = val >> 8
+            minor = val & 0xFF
+            info["firmware_version"] = f"{major}.{minor}"
 
         return info
 
@@ -78,12 +95,14 @@ class SJERhombus:
         Read current water level.
 
         Returns:
-            Current level in configured units, or None on error
+            Current level in inches (converted from device units), or None on error
         """
         val = self._read_u16("current_level")
         if val is not None:
             if self._units == Units.TENTHS_OF_INCHES:
                 return val / 10.0
+            elif self._units == Units.CENTIMETERS:
+                return val / 2.54  # Convert to inches
             return float(val)
         return None
 
@@ -155,7 +174,7 @@ class SJERhombus:
         Read level setpoints.
 
         Returns:
-            Dict with stop_level, start_level, override_level, alarm_level
+            Dict with stop_level, start_level, override_level, alarm_level (in inches)
         """
         setpoints = {}
 
@@ -164,8 +183,10 @@ class SJERhombus:
             if val is not None:
                 if self._units == Units.TENTHS_OF_INCHES:
                     setpoints[key] = val / 10.0
+                elif self._units == Units.CENTIMETERS:
+                    setpoints[key] = val / 2.54
                 else:
-                    setpoints[key] = val
+                    setpoints[key] = float(val)
 
         return setpoints
 
@@ -216,12 +237,34 @@ class SJERhombus:
         Returns:
             Dict with all device data
         """
+        # Read configuration first to get units
+        config = self.read_configuration()
+
         return {
             "device_info": self.read_device_info(),
-            "configuration": self.read_configuration(),
+            "configuration": config,
             "current_level": self.read_current_level(),
             "pump_status": self.read_pump_status(),
             "hoa_state": self.read_hoa_state(),
             "pump_stats": self.read_pump_stats(),
             "level_setpoints": self.read_level_setpoints(),
         }
+
+
+# Convenience function for discovery
+def discover_devices(timeout: float = 10.0) -> list:
+    """
+    Scan for SJE Rhombus BLE devices.
+
+    Args:
+        timeout: Scan duration in seconds
+
+    Returns:
+        List of discovered devices with address and name
+    """
+    loop = asyncio.new_event_loop()
+    try:
+        devices = loop.run_until_complete(scan_for_devices(timeout))
+        return [{"address": d.address, "name": d.name} for d in devices]
+    finally:
+        loop.close()

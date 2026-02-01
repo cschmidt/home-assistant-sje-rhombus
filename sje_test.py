@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Standalone test script for SJE Rhombus communication.
+Standalone test script for SJE Rhombus communication via BLE.
 
 This can run directly without installing the package.
 For the full package, install with: pip install -e .

@@ -3,55 +3,46 @@
 import argparse
 import sys
 
-import serial
-import serial.tools.list_ports
-
-from .device import SJERhombus
+from .device import SJERhombus, discover_devices
 
 
-def list_serial_ports():
-    """List available serial ports."""
-    ports = serial.tools.list_ports.comports()
-
-    print("\nAvailable serial ports:")
+def scan_for_devices():
+    """Scan for SJE Rhombus BLE devices."""
+    print("\nScanning for SJE Rhombus devices (10 seconds)...")
     print("-" * 60)
 
-    if not ports:
-        print("No serial ports found.")
-        print("\nTo connect to your SJE Rhombus device:")
-        print("1. Open System Settings > Bluetooth")
-        print("2. Pair with the SJE device")
-        print("3. A serial port like /dev/tty.SJE-* should appear")
-        return
+    devices = discover_devices(timeout=10.0)
 
-    for port in ports:
-        print(f"  {port.device}")
-        if port.description and port.description != "n/a":
-            print(f"    Description: {port.description}")
-        if port.manufacturer:
-            print(f"    Manufacturer: {port.manufacturer}")
+    if not devices:
+        print("No SJE Rhombus devices found.")
+        print("\nTroubleshooting:")
+        print("  - Make sure the device is powered on")
+        print("  - Move closer to the device")
+        print("  - Check that Bluetooth is enabled on this computer")
+        return []
+
+    print(f"Found {len(devices)} device(s):\n")
+    for i, dev in enumerate(devices, 1):
+        print(f"  {i}. {dev['name']}")
+        print(f"     Address: {dev['address']}")
         print()
 
-    sje_ports = [
-        p
-        for p in ports
-        if "sje" in p.device.lower() or "sje" in (p.description or "").lower()
-    ]
-    if sje_ports:
-        print(f"Likely SJE device(s): {', '.join(p.device for p in sje_ports)}")
+    return devices
 
 
-def test_connection(port: str, slave_addr: int, debug: bool):
+def test_connection(address: str, pin: str, debug: bool):
     """Test connection to SJE device."""
-    print(f"\nConnecting to {port} (slave address {slave_addr})...")
+    print(f"\nConnecting to {address}...")
 
-    try:
-        device = SJERhombus(port, slave_addr, debug=debug)
-    except serial.SerialException as e:
-        print(f"ERROR: Could not open port: {e}")
+    device = SJERhombus(address, pin, debug=debug)
+
+    if not device.connect():
+        print("ERROR: Could not connect or authenticate.")
+        print("  - Check that the PIN is correct")
+        print("  - Make sure the device is in range")
         return
 
-    print("Connected. Reading device data...\n")
+    print("Connected and authenticated!\n")
 
     try:
         data = device.read_all()
@@ -75,21 +66,23 @@ def test_connection(port: str, slave_addr: int, debug: bool):
         print("=" * 60)
         level = data.get("current_level")
         if level is not None:
-            units = config.get("units")
-            units_str = units.name.lower() if units else "units"
-            print(f"  Current Level: {level} {units_str}")
+            print(f"  Current Level: {level:.1f} inches")
         else:
             print("  Current Level: (could not read)")
 
         pump_status = data.get("pump_status", {})
         if pump_status:
-            print(f"  Pump 1 Status: {pump_status.get('pump1', 'unknown').name}")
-            print(f"  Pump 2 Status: {pump_status.get('pump2', 'unknown').name}")
+            p1 = pump_status.get('pump1')
+            p2 = pump_status.get('pump2')
+            print(f"  Pump 1 Status: {p1.name if p1 else 'unknown'}")
+            print(f"  Pump 2 Status: {p2.name if p2 else 'unknown'}")
 
         hoa = data.get("hoa_state", {})
         if hoa:
-            print(f"  Pump 1 HOA: {hoa.get('pump1', 'unknown').name}")
-            print(f"  Pump 2 HOA: {hoa.get('pump2', 'unknown').name}")
+            p1 = hoa.get('pump1')
+            p2 = hoa.get('pump2')
+            print(f"  Pump 1 HOA: {p1.name if p1 else 'unknown'}")
+            print(f"  Pump 2 HOA: {p2.name if p2 else 'unknown'}")
 
         print("\n" + "=" * 60)
         print("PUMP STATISTICS")
@@ -97,9 +90,9 @@ def test_connection(port: str, slave_addr: int, debug: bool):
         stats = data.get("pump_stats", {})
         if stats:
             print(f"  Pump 1 Run Time: {stats.get('pump1_run_time', 'N/A')}")
-            print(f"  Pump 1 Cycles: {stats.get('pump1_cycles', 'N/A')}")
+            print(f"  Pump 1 Cycles: {stats.get('pump1_cycles', 'N/A'):,}")
             print(f"  Pump 2 Run Time: {stats.get('pump2_run_time', 'N/A')}")
-            print(f"  Pump 2 Cycles: {stats.get('pump2_cycles', 'N/A')}")
+            print(f"  Pump 2 Cycles: {stats.get('pump2_cycles', 'N/A'):,}")
         else:
             print("  (could not read pump statistics)")
 
@@ -108,30 +101,19 @@ def test_connection(port: str, slave_addr: int, debug: bool):
         print("=" * 60)
         setpoints = data.get("level_setpoints", {})
         if setpoints:
-            print(f"  Stop Level: {setpoints.get('stop_level', 'N/A')}")
-            print(f"  Start Level: {setpoints.get('start_level', 'N/A')}")
-            print(f"  Override Level: {setpoints.get('override_level', 'N/A')}")
-            print(f"  Alarm Level: {setpoints.get('alarm_level', 'N/A')}")
+            print(f"  Stop Level: {setpoints.get('stop_level', 'N/A'):.1f} inches")
+            print(f"  Start Level: {setpoints.get('start_level', 'N/A'):.1f} inches")
+            print(f"  Override Level: {setpoints.get('override_level', 'N/A'):.1f} inches")
+            print(f"  Alarm Level: {setpoints.get('alarm_level', 'N/A'):.1f} inches")
         else:
             print("  (could not read setpoints)")
 
         print("\n" + "=" * 60)
 
-        if not any(
-            [data.get("device_info"), data.get("current_level"), data.get("pump_status")]
-        ):
-            print("\nWARNING: No data received from device.")
-            print("Possible issues:")
-            print("  - Wrong serial port")
-            print("  - Device not paired/connected")
-            print("  - Wrong slave address (try --slave 1 or --slave 2)")
-            print("  - Device may need to be woken up (try the official app first)")
-
     except Exception as e:
         print(f"ERROR: {e}")
         if debug:
             import traceback
-
             traceback.print_exc()
     finally:
         device.close()
@@ -141,27 +123,29 @@ def test_connection(port: str, slave_addr: int, debug: bool):
 def main():
     """Main entry point."""
     parser = argparse.ArgumentParser(
-        description="SJE Rhombus EZ Series Communication Test",
+        description="SJE Rhombus EZ Series Communication Tool (BLE)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  %(prog)s --scan                    List available serial ports
-  %(prog)s --port /dev/tty.SJE-XXX   Connect and read data
-  %(prog)s --port /dev/tty.SJE-XXX --debug   Verbose output
-  %(prog)s --port /dev/tty.SJE-XXX --slave 2 Try different slave address
+  %(prog)s --scan                              Scan for devices
+  %(prog)s --address <addr> --pin 123456       Connect and read data
+  %(prog)s --address <addr> --pin 123456 -d    Verbose output
 
-Before using this script:
-  1. Pair with the SJE device via System Settings > Bluetooth
-  2. The device should appear as a serial port like /dev/tty.SJE-*
+The device address can be found using --scan. On macOS it will be a UUID,
+on Linux/Windows it will be a MAC address like AA:BB:CC:DD:EE:FF.
+
+The PIN is the 6-digit code shown in the EZ Connect app or on the device label.
         """,
     )
 
     parser.add_argument(
-        "--scan", action="store_true", help="Scan for available serial ports"
+        "--scan", action="store_true", help="Scan for SJE Rhombus BLE devices"
     )
-    parser.add_argument("--port", "-p", type=str, help="Serial port to connect to")
     parser.add_argument(
-        "--slave", "-s", type=int, default=1, help="Modbus slave address (default: 1)"
+        "--address", "-a", type=str, help="BLE device address to connect to"
+    )
+    parser.add_argument(
+        "--pin", "-p", type=str, help="6-digit PIN for authentication"
     )
     parser.add_argument(
         "--debug", "-d", action="store_true", help="Enable debug output"
@@ -169,13 +153,27 @@ Before using this script:
 
     args = parser.parse_args()
 
-    if args.scan or not args.port:
-        list_serial_ports()
-        if not args.scan and not args.port:
-            print("\nUse --port to specify a serial port to connect to.")
+    if args.scan:
+        devices = scan_for_devices()
+        if devices and not args.address:
+            print("\nUse --address <address> --pin <pin> to connect to a device.")
         return
 
-    test_connection(args.port, args.slave, args.debug)
+    if not args.address:
+        print("No address specified. Use --scan to find devices, or --address to connect.")
+        print("Use --help for more information.")
+        return
+
+    if not args.pin:
+        print("ERROR: PIN is required. Use --pin <6-digit-pin>")
+        print("The PIN can be found in the EZ Connect app or on the device label.")
+        return
+
+    if len(args.pin) != 6 or not args.pin.isdigit():
+        print("ERROR: PIN must be exactly 6 digits")
+        return
+
+    test_connection(args.address, args.pin, args.debug)
 
 
 if __name__ == "__main__":
