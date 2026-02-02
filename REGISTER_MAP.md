@@ -155,8 +155,12 @@ TX: [SlaveAddr] [03] [00] [04] [00] [13] [CRC-Lo] [CRC-Hi]
 ```
 
 ### Write HOA State (register 40023 = Modbus 22)
+
+**Important:** Device only supports function 0x10 (Write Multiple Registers), not 0x06.
+
 ```
-TX: [SlaveAddr] [06] [00] [16] [Value-Hi] [Value-Lo] [CRC-Lo] [CRC-Hi]
+TX: [SlaveAddr] [10] [00] [16] [00] [01] [02] [Value-Hi] [Value-Lo] [CRC-Lo] [CRC-Hi]
+RX: [SlaveAddr] [10] [00] [16] [00] [01] [CRC-Lo] [CRC-Hi]
 ```
 
 ## Notes

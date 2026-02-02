@@ -223,8 +223,8 @@ See detailed requirements below.
 
 ## Current Tasks
 
-1. [ ] **Test write functionality** - Verify HOA register is writable
-2. [ ] **Add write support to library** - `device.write_hoa(pump, state)`
+1. [x] **Test write functionality** - Verify HOA register is writable ✓
+2. [x] **Add write support to library** - `device.write_hoa(pump, state)` ✓
 3. [ ] **Create HA integration scaffold** - config flow, coordinator, entities
 4. [ ] **Implement sensors** - All read-only entities
 5. [ ] **Implement controls** - HOA select entities
