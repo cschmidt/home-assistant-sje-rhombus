@@ -2,10 +2,11 @@
 
 ## Project Goal
 
-Reverse engineer the SJE Rhombus septic monitoring system's Bluetooth protocol to:
-1. Understand the communication protocol used by the Android app
-2. Build a system to regularly poll the device
-3. Integrate with Home Assistant for monitoring and control
+Build a Home Assistant custom integration for SJE Rhombus septic monitoring systems, enabling:
+- Real-time monitoring of tank level and pump status
+- Control of pump HOA (Hand-Off-Auto) state
+- Automated alerts for high water, pump failures, etc.
+- Community distribution via HACS
 
 ## Device Information
 
@@ -105,13 +106,13 @@ if device.connect():
 
 ```
 .
-├── CLAUDE.md                     # This file (quick reference)
+├── CLAUDE.md                     # Project overview and requirements
 ├── REGISTER_MAP.md               # Complete Modbus register map
-├── pyproject.toml                # Python package (uses bleak)
+├── pyproject.toml                # Python package config
 ├── venv/                         # Python virtual environment
 │
-├── src/sje_rhombus/              # Python package
-│   ├── __init__.py
+├── src/sje_rhombus/              # Communication library
+│   ├── __init__.py               # Package exports
 │   ├── ble.py                    # BLE transport (Nordic UART Service)
 │   ├── cli.py                    # Command-line interface
 │   ├── device.py                 # High-level SJERhombus class
@@ -119,15 +120,19 @@ if device.connect():
 │   ├── modbus.py                 # CRC16 utilities
 │   └── registers.py              # Register definitions
 │
+├── custom_components/            # Home Assistant integration (TODO)
+│   └── sje_rhombus/
+│       ├── __init__.py
+│       ├── manifest.json
+│       ├── config_flow.py
+│       ├── coordinator.py
+│       ├── sensor.py
+│       └── select.py
+│
 ├── tests/                        # Unit tests
-│   └── test_modbus.py            # CRC tests
 │
-├── decompiled/                   # Decompiled C# source (gitignored)
-│   ├── Base/                     # EzConnectMobile_Base.dll
-│   └── Droid/                    # EzConnectMobile_Droid.dll
-│
-└── data/
-    └── btsnoop_hci.log           # Bluetooth HCI capture
+└── data/                         # Reference data (gitignored)
+    └── btsnoop_hci.log           # Bluetooth capture from reverse engineering
 ```
 
 ## Key Registers (from actual device)
@@ -146,33 +151,90 @@ if device.connect():
 
 See `REGISTER_MAP.md` for complete register map.
 
-## Next Steps
+## Project Phases
 
-### Phase 1: Protocol Reverse Engineering - COMPLETE ✅
-- Decompiled Android app
-- Documented register map
-- Confirmed CRC algorithm
+### Phase 1: Protocol Reverse Engineering ✅ COMPLETE
+- Decompiled Android app (EZ Connect Mobile)
+- Documented register map (see REGISTER_MAP.md)
+- Confirmed CRC algorithm and packet format
 
-### Phase 2: Communication Library - COMPLETE ✅
-- Discovered BLE NUS transport (not RFCOMM)
+### Phase 2: Communication Library ✅ COMPLETE
+- Discovered BLE NUS transport (not RFCOMM as app code suggested)
 - Python library using bleak
 - PIN authentication working
-- All registers readable
+- All registers readable, values match app
 
-### Phase 3: Testing & Polish - CURRENT
-1. Fix pump status parsing (bitmask interpretation)
-2. Add write support for HOA state changes
-3. Add async API for Home Assistant integration
-4. Comprehensive error handling
+### Phase 3: Library Polish ✅ COMPLETE
+- Fixed pump status bitmask parsing
+- Clean API for reading all device data
 
-### Phase 4: Home Assistant Integration
-1. Create custom component for Home Assistant
-2. Expose sensors: tank level, pump status, cycle counts, run times
-3. Expose controls: HOA state (if writable)
-4. Handle TrueNAS SCALE container Bluetooth passthrough
-5. Package for HACS distribution
+### Phase 4: Home Assistant Integration ← CURRENT
+See detailed requirements below.
 
-## Development
+---
+
+## Home Assistant Integration Requirements
+
+### Sensors (Read-Only)
+
+| Entity | Type | Description |
+|--------|------|-------------|
+| `sensor.tank_level` | Measurement | Current water level in inches |
+| `sensor.pump_1_status` | Enum | idle / running |
+| `sensor.pump_2_status` | Enum | idle / running |
+| `sensor.pump_1_hoa` | Enum | off / hand / auto |
+| `sensor.pump_2_hoa` | Enum | off / hand / auto |
+| `sensor.pump_1_run_time` | Duration | Total run time (hours:minutes) |
+| `sensor.pump_2_run_time` | Duration | Total run time (hours:minutes) |
+| `sensor.pump_1_cycles` | Counter | Total cycle count |
+| `sensor.pump_2_cycles` | Counter | Total cycle count |
+
+**Diagnostic sensors** (disabled by default):
+- Stop level, Start level, Override level, Alarm level setpoints
+- Device serial number, firmware version
+
+### Controls
+
+| Entity | Type | Description |
+|--------|------|-------------|
+| `select.pump_1_hoa` | Select | Set HOA to Off / Hand / Auto |
+| `select.pump_2_hoa` | Select | Set HOA to Off / Hand / Auto |
+
+### Services
+
+| Service | Parameters | Description |
+|---------|------------|-------------|
+| `sje_rhombus.run_pump` | pump (1/2), duration (minutes) | Run pump in HAND mode for specified duration, then return to AUTO |
+
+### Configuration
+
+- **Polling interval**: 5 minutes (configurable)
+- **Config flow**: UI-based setup (scan for devices, enter PIN)
+- **Single device**: Design for one controller per integration instance
+
+### Potential Automations (for user documentation)
+
+- **High water alert**: Notify when level exceeds alarm setpoint
+- **Pump failure detection**: Alert if pump runs but level doesn't drop
+- **Excessive runtime**: Alert if pump runs longer than threshold
+- **Usage tracking**: Graph water level to see shower/laundry impact
+
+---
+
+## Current Tasks
+
+1. [ ] **Test write functionality** - Verify HOA register is writable
+2. [ ] **Add write support to library** - `device.write_hoa(pump, state)`
+3. [ ] **Create HA integration scaffold** - config flow, coordinator, entities
+4. [ ] **Implement sensors** - All read-only entities
+5. [ ] **Implement controls** - HOA select entities
+6. [ ] **Add timed run service** - `run_pump` with duration
+7. [ ] **Testing on TrueNAS SCALE** - Bluetooth passthrough to HA container
+8. [ ] **HACS packaging** - hacs.json, proper structure, documentation
+
+## Development Workflow
+
+### Environment Setup
 
 ```bash
 source venv/bin/activate
@@ -180,10 +242,42 @@ pip install -e ".[dev]"  # Install with dev dependencies
 pytest tests/            # Run tests
 ```
 
-## Notes
+### Working Process
 
+1. **Update docs first** - Keep CLAUDE.md and task list current
+2. **One feature at a time** - Complete and test before moving on
+3. **Commit frequently** - Small, focused commits with clear messages
+4. **Test with real device** - Verify changes work before committing
+
+### Testing with Device
+
+```bash
+# Quick scan
+python -m sje_rhombus.cli --scan
+
+# Full read test
+python -m sje_rhombus.cli -a <ADDRESS> -p <PIN>
+
+# Debug mode for protocol issues
+python -m sje_rhombus.cli -a <ADDRESS> -p <PIN> --debug
+```
+
+## Technical Notes
+
+### BLE Behavior
 - Device appears as both Classic BT and BLE, but only responds over BLE
 - BLE address on macOS is a UUID, on Linux/Windows it's a MAC address
 - Device times out after ~10 seconds if not authenticated
-- Run times are in minutes (convert to hours:minutes for display)
-- Level values depend on configured units (check register 41)
+- Each poll cycle: connect → authenticate → read → disconnect
+
+### Data Interpretation
+- Run times are stored in minutes (convert to hours:minutes for display)
+- Level values depend on configured units (register 41): 0=inches, 1=cm, 2=tenths of inches
+- Pump status is a bitmask: bit 0 = pump 1, bit 1 = pump 2
+- HOA state: 0=Off, 1=Hand, 2=Auto
+
+### Home Assistant Considerations
+- Need to handle BLE reconnection on each poll (no persistent connection)
+- TrueNAS SCALE: Bluetooth adapter must be passed through to HA container
+- Use DataUpdateCoordinator for polling (standard HA pattern)
+- bleak works in HA's async environment
