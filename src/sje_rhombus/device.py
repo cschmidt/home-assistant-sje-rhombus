@@ -64,6 +64,11 @@ class SJERhombus:
             return struct.unpack(">I", data[:4])[0]
         return None
 
+    def _write_u16(self, reg_name: str, value: int) -> bool:
+        """Write a single 16-bit register using function 0x10."""
+        reg = REGISTERS[reg_name]
+        return self._transport.write_multiple_registers(reg.address, [value])
+
     @property
     def units(self) -> Units:
         """Get the configured measurement units."""
@@ -141,6 +146,48 @@ class SJERhombus:
                 "pump2": PumpHOA((val >> 2) & 0x03),
             }
         return {}
+
+    def write_hoa(self, pump: int, state: PumpHOA) -> bool:
+        """
+        Set HOA (Hand-Off-Auto) state for a pump.
+
+        Args:
+            pump: Pump number (1 or 2)
+            state: Desired HOA state (PumpHOA.OFF, PumpHOA.HAND, or PumpHOA.AUTO)
+
+        Returns:
+            True on success, False on error
+
+        Note:
+            For duplex systems, both pump HOA values are stored in a single register.
+            This method reads the current value and updates only the specified pump.
+            For simplex systems, only pump 1 is used.
+        """
+        if pump not in (1, 2):
+            raise ValueError("Pump must be 1 or 2")
+
+        # Read current HOA state to preserve the other pump's setting
+        current = self._read_u16("hoa_state")
+        if current is None:
+            return False
+
+        # Check if this is a duplex system
+        pump_config = self._read_u16("pump_config")
+        is_duplex = pump_config == PumpConfig.DUPLEX if pump_config is not None else False
+
+        if is_duplex:
+            # Duplex: HOA = pump1 + (pump2 * 4)
+            if pump == 1:
+                new_value = int(state) | (current & 0x0C)  # Keep pump2 bits
+            else:
+                new_value = (current & 0x03) | (int(state) << 2)  # Keep pump1 bits
+        else:
+            # Simplex: only pump 1 matters
+            if pump == 2:
+                return False  # Can't set pump 2 on simplex system
+            new_value = int(state)
+
+        return self._write_u16("hoa_state", new_value)
 
     def read_pump_stats(self) -> dict:
         """

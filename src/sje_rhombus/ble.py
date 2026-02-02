@@ -182,6 +182,50 @@ class BLETransport:
 
         return verify_crc(response) and response[:6] == request[:6]
 
+    async def write_multiple_registers(
+        self, addr: int, values: list[int], slave_addr: int = 1
+    ) -> bool:
+        """
+        Write multiple registers via Modbus (function 0x10).
+
+        Args:
+            addr: Starting register address (0-based)
+            values: List of 16-bit values to write
+            slave_addr: Modbus slave address
+
+        Returns:
+            True on success, False on error
+        """
+        if not self._authenticated:
+            self._log("Not authenticated")
+            return False
+
+        count = len(values)
+        byte_count = count * 2
+        # Pack: slave, func, start_addr, reg_count, byte_count, then values
+        data = struct.pack(">BBHHB", slave_addr, 0x10, addr, count, byte_count)
+        for v in values:
+            data += struct.pack(">H", v)
+        request = append_crc(data)
+        response = await self._send_and_receive(request)
+
+        if len(response) < 8:
+            self._log(f"Response too short: {len(response)} bytes")
+            return False
+
+        # Check for error response
+        if response[1] & 0x80:
+            error_code = response[2]
+            self._log(f"Modbus error: {error_code}")
+            return False
+
+        if not verify_crc(response):
+            self._log("CRC verification failed")
+            return False
+
+        # Success response echoes addr, func, start_addr, count
+        return response[1] == 0x10
+
 
 class SyncBLETransport:
     """Synchronous wrapper around BLETransport for easier use."""
@@ -234,6 +278,14 @@ class SyncBLETransport:
         """Write single register."""
         return self._run(
             self._transport.write_single_register(addr, value, slave_addr)
+        )
+
+    def write_multiple_registers(
+        self, addr: int, values: list[int], slave_addr: int = 1
+    ) -> bool:
+        """Write multiple registers."""
+        return self._run(
+            self._transport.write_multiple_registers(addr, values, slave_addr)
         )
 
     def close(self):
