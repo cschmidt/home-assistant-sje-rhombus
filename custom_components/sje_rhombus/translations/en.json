@@ -1,0 +1,29 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Select SJE Rhombus Device",
+        "description": "Found {device_count} device(s). Select the device you want to configure.",
+        "data": {
+          "address": "Device"
+        }
+      },
+      "pin": {
+        "title": "Enter Device PIN",
+        "description": "Enter the 6-digit PIN for {device_name}",
+        "data": {
+          "pin": "PIN"
+        }
+      }
+    },
+    "error": {
+      "invalid_pin": "Invalid PIN. Please check and try again.",
+      "device_not_found": "Device not found. Please try again.",
+      "cannot_connect": "Unable to connect to device."
+    },
+    "abort": {
+      "no_devices_found": "No SJE Rhombus devices found. Make sure your device is powered on and in range.",
+      "already_configured": "This device is already configured."
+    }
+  }
+}
