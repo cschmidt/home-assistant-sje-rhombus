@@ -225,9 +225,9 @@ See detailed requirements below.
 
 1. [x] **Test write functionality** - Verify HOA register is writable ✓
 2. [x] **Add write support to library** - `device.write_hoa(pump, state)` ✓
-3. [ ] **Create HA integration scaffold** - config flow, coordinator, entities
-4. [ ] **Implement sensors** - All read-only entities
-5. [ ] **Implement controls** - HOA select entities
+3. [x] **Create HA integration scaffold** - config flow, coordinator, entities ✓
+4. [x] **Implement sensors** - All read-only entities ✓
+5. [x] **Implement controls** - HOA select entities ✓
 6. [ ] **Add timed run service** - `run_pump` with duration
 7. [ ] **Testing on TrueNAS SCALE** - Bluetooth passthrough to HA container
 8. [ ] **HACS packaging** - hacs.json, proper structure, documentation
