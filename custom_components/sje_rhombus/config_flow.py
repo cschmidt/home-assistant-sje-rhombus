@@ -7,7 +7,7 @@ from homeassistant import config_entries
 from homeassistant.const import CONF_NAME
 from homeassistant.data_entry_flow import FlowResult
 
-from sje_rhombus import discover_devices, SJERhombus
+from .lib import discover_devices, SJERhombus
 
 from .const import CONF_ADDRESS, CONF_PIN, DOMAIN
 

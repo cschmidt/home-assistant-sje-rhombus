@@ -6,7 +6,7 @@ import logging
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from sje_rhombus import SJERhombus, PumpHOA
+from .lib import SJERhombus, PumpHOA
 
 from .const import DOMAIN
 
