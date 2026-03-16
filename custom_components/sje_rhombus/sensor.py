@@ -165,6 +165,9 @@ class SJERhombusPumpRunTimeSensor(SJERhombusBaseSensor):
     """Sensor for pump total run time."""
 
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_native_unit_of_measurement = "h"
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_suggested_display_precision = 1
     _attr_icon = "mdi:timer"
 
     def __init__(
@@ -180,10 +183,13 @@ class SJERhombusPumpRunTimeSensor(SJERhombusBaseSensor):
         self._attr_name = f"Pump {pump} Run Time"
 
     @property
-    def native_value(self) -> str | None:
-        """Return the run time as HH:MM string."""
+    def native_value(self) -> float | None:
+        """Return the run time in hours."""
         pump_stats = self.coordinator.data.get("pump_stats", {})
-        return pump_stats.get(f"pump{self._pump}_run_time")
+        minutes = pump_stats.get(f"pump{self._pump}_run_minutes")
+        if minutes is not None:
+            return round(minutes / 60.0, 1)
+        return None
 
 
 class SJERhombusPumpCyclesSensor(SJERhombusBaseSensor):
