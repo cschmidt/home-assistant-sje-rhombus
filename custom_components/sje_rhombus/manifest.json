@@ -3,10 +3,10 @@
   "name": "SJE Rhombus Septic Monitor",
   "codeowners": [],
   "config_flow": true,
-  "dependencies": [],
+  "dependencies": ["bluetooth"],
   "documentation": "https://github.com/yourusername/home-assistant-sje-rhombus",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/yourusername/home-assistant-sje-rhombus/issues",
-  "requirements": ["bleak>=0.21.0"],
+  "requirements": ["bleak>=0.21.0", "bleak-retry-connector>=3.0.0"],
   "version": "0.1.0"
 }
