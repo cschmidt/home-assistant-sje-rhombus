@@ -46,19 +46,27 @@ class SJERhombusCoordinator(DataUpdateCoordinator):
         self.pin = pin
         self._device_info: dict = {}
 
-    def _get_ble_device(self):
-        """Get BLE device from HA's Bluetooth integration."""
-        device = async_ble_device_from_address(self.hass, self.address, connectable=True)
-        if device is None:
+    async def _connect(self) -> BleakClient:
+        """Establish BLE connection using HA's retry connector."""
+        # Wait for the device to appear in HA's scanner (may take time after boot)
+        ble_device = None
+        for attempt in range(6):
+            ble_device = async_ble_device_from_address(
+                self.hass, self.address, connectable=True
+            )
+            if ble_device is not None:
+                break
+            _LOGGER.debug(
+                "Device %s not yet discovered, waiting (%d/6)", self.address, attempt + 1
+            )
+            await asyncio.sleep(5)
+
+        if ble_device is None:
             raise UpdateFailed(
                 f"Device {self.address} not found by HA Bluetooth. "
                 "Is the device in range?"
             )
-        return device
 
-    async def _connect(self) -> BleakClient:
-        """Establish BLE connection using HA's retry connector."""
-        ble_device = self._get_ble_device()
         client = await establish_connection(
             BleakClient,
             ble_device,
