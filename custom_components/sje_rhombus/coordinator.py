@@ -44,6 +44,7 @@ class SJERhombusCoordinator(DataUpdateCoordinator):
         )
         self.address = address
         self.pin = pin
+        self._scan_interval_seconds = scan_interval
         self._device_info: dict = {}
 
     async def _connect(self) -> BleakClient:
@@ -83,7 +84,8 @@ class SJERhombusCoordinator(DataUpdateCoordinator):
             data = await self._async_fetch_data()
 
             elapsed = time.monotonic() - start
-            _LOGGER.debug("Poll completed in %.1fs", elapsed)
+            level = data.get("current_level")
+            _LOGGER.debug("Poll OK in %.1fs, level=%s", elapsed, level)
 
             if not self._device_info and "device_info" in data:
                 self._device_info = data["device_info"]
@@ -91,8 +93,10 @@ class SJERhombusCoordinator(DataUpdateCoordinator):
             return data
 
         except UpdateFailed:
+            _LOGGER.debug("Poll FAILED in %.1fs", time.monotonic() - start)
             raise
         except Exception as err:
+            _LOGGER.debug("Poll ERROR in %.1fs: %s", time.monotonic() - start, err)
             raise UpdateFailed(
                 f"Error communicating with device: {err}"
             ) from err
