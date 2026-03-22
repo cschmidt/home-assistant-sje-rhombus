@@ -1,0 +1,30 @@
+esphome:
+  name: ble-proxy-garage
+  friendly_name: "Garage BLE Proxy"
+
+esp32:
+  board: esp32-c6-devkitc-1
+  framework:
+    type: esp-idf
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+  ap:
+    ssid: "BLE-Proxy-Garage"
+    password: !secret wifi_password
+
+captive_portal:
+
+api:
+
+logger:
+
+ota:
+  platform: esphome
+
+bluetooth_proxy:
+  active: true
+
+esp32_ble_tracker:
