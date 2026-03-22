@@ -9,13 +9,53 @@ from homeassistant.data_entry_flow import FlowResult
 
 from .lib import discover_devices, SJERhombus
 
-from .const import CONF_ADDRESS, CONF_PIN, DOMAIN
+from .const import CONF_ADDRESS, CONF_PIN, CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN
+
+SCAN_INTERVAL_OPTIONS = {
+    60: "1 minute",
+    120: "2 minutes",
+    300: "5 minutes",
+    600: "10 minutes",
+}
+
+
+class SJERhombusOptionsFlow(config_entries.OptionsFlow):
+    """Handle options for SJE Rhombus."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Manage the options."""
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+
+        current = self.config_entry.options.get(
+            CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
+        )
+
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_SCAN_INTERVAL, default=current
+                    ): vol.In(SCAN_INTERVAL_OPTIONS),
+                }
+            ),
+        )
 
 
 class SJERhombusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for SJE Rhombus."""
 
     VERSION = 1
+
+    @staticmethod
+    def async_get_options_flow(
+        config_entry: config_entries.ConfigEntry,
+    ) -> SJERhombusOptionsFlow:
+        """Get the options flow."""
+        return SJERhombusOptionsFlow()
 
     def __init__(self) -> None:
         """Initialize the config flow."""

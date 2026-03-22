@@ -69,8 +69,13 @@ class SJERhombusCoordinator(DataUpdateCoordinator):
 
     async def _async_update_data(self) -> dict:
         """Fetch data from the device using HA's Bluetooth stack."""
+        import time
+        start = time.monotonic()
         try:
             data = await self._async_fetch_data()
+
+            elapsed = time.monotonic() - start
+            _LOGGER.debug("Poll completed in %.1fs", elapsed)
 
             if not self._device_info and "device_info" in data:
                 self._device_info = data["device_info"]
