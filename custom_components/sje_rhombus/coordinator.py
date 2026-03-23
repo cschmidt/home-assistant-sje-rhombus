@@ -46,6 +46,7 @@ class SJERhombusCoordinator(DataUpdateCoordinator):
         self.pin = pin
         self._scan_interval_seconds = scan_interval
         self._device_info: dict = {}
+        self._cached_units: Units | None = None
 
     async def _connect(self) -> BleakClient:
         """Establish BLE connection using HA's retry connector."""
@@ -150,10 +151,12 @@ class SJERhombusCoordinator(DataUpdateCoordinator):
                 raise Exception("Authentication failed: unexpected response")
 
             # Read configuration first (to get units)
-            units = Units.INCHES
             val = await read_u16(client, "sensor_units")
             if val is not None:
-                units = Units(val)
+                self._cached_units = Units(val)
+            if self._cached_units is None:
+                raise Exception("Failed to read sensor units and no cached value")
+            units = self._cached_units
 
             config = {"units": units}
             for key, enum_cls in [
