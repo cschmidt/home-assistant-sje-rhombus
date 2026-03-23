@@ -39,7 +39,7 @@ Build a Home Assistant custom integration for SJE Rhombus septic monitoring syst
 ### Authentication
 
 Before sending Modbus commands, authenticate with PIN:
-1. Send: `P` + 6-digit PIN as ASCII (e.g., `P843235` = 7 bytes)
+1. Send: `P` + 6-digit PIN as ASCII (e.g., `P<YOUR-PIN>` = 7 bytes)
 2. Device echoes back the same 7 bytes on success
 3. Device returns `0xFF` on authentication failure
 
@@ -91,7 +91,7 @@ devices = discover_devices(timeout=10.0)
 print(devices)  # [{'address': '...', 'name': 'EZI (...)'}]
 
 # Connect and read
-device = SJERhombus(devices[0]['address'], pin="843235")
+device = SJERhombus(devices[0]['address'], pin="<YOUR-PIN>")
 if device.connect():
     level = device.read_current_level()
     print(f"Water level: {level} inches")
