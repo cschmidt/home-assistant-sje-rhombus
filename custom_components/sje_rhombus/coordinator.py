@@ -47,6 +47,8 @@ class SJERhombusCoordinator(DataUpdateCoordinator):
         self._scan_interval_seconds = scan_interval
         self._device_info: dict = {}
         self._cached_units: Units | None = None
+        self._consecutive_errors: int = 0
+        self._max_stale_polls: int = 3
 
     async def _connect(self) -> BleakClient:
         """Establish BLE connection using HA's retry connector."""
@@ -79,25 +81,33 @@ class SJERhombusCoordinator(DataUpdateCoordinator):
 
     async def _async_update_data(self) -> dict:
         """Fetch data from the device using HA's Bluetooth stack."""
-        import time
-        start = time.monotonic()
         try:
             data = await self._async_fetch_data()
 
-            elapsed = time.monotonic() - start
-            level = data.get("current_level")
-            _LOGGER.debug("Poll OK in %.1fs, level=%s", elapsed, level)
+            self._consecutive_errors = 0
 
             if not self._device_info and "device_info" in data:
                 self._device_info = data["device_info"]
 
             return data
 
-        except UpdateFailed:
-            _LOGGER.debug("Poll FAILED in %.1fs", time.monotonic() - start)
-            raise
-        except Exception as err:
-            _LOGGER.debug("Poll ERROR in %.1fs: %s", time.monotonic() - start, err)
+        except (UpdateFailed, Exception) as err:
+            self._consecutive_errors += 1
+            err_msg = str(err) if not isinstance(err, UpdateFailed) else str(err)
+
+            if self._consecutive_errors <= self._max_stale_polls and self.data:
+                _LOGGER.warning(
+                    "Poll failed (%d/%d), keeping last known data: %s",
+                    self._consecutive_errors, self._max_stale_polls, err_msg,
+                )
+                return self.data
+
+            _LOGGER.error(
+                "Poll failed %d times, marking unavailable: %s",
+                self._consecutive_errors, err_msg,
+            )
+            if isinstance(err, UpdateFailed):
+                raise
             raise UpdateFailed(
                 f"Error communicating with device: {err}"
             ) from err
